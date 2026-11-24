@@ -292,16 +292,15 @@ void TChain_Problem::Report(const std::string& message)
 
 void TChain_Problem::Note_Metric(const double metric) const
 {
-    const size_t harvests = ++mHarvests;
-
-    if (std::isfinite(metric))
+    // Only the first Non_Finite_Run harvests count, so the thread that completes them reports, in any order
+    if (++mHarvests > Non_Finite_Run || std::isfinite(metric))
     {
         return;
     }
 
-    if (++mNon_Finite == harvests && harvests == Non_Finite_Run)
+    if (++mNon_Finite == Non_Finite_Run)
     {
-        Report_Failure("none of the first " + std::to_string(harvests)
+        Report_Failure("none of the first " + std::to_string(Non_Finite_Run)
                        + " harvested metrics is finite");
     }
 }

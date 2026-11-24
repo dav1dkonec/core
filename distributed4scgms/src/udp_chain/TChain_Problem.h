@@ -79,6 +79,8 @@ public:
     TChain_Problem& operator=(const TChain_Problem& other);
 
     pagmo::vector_double fitness(const pagmo::vector_double& x) const override;
+    // Concurrent calls share the pool, so pagmo's batch evaluation need not copy the problem per thread
+    pagmo::thread_safety get_thread_safety() const override { return pagmo::thread_safety::constant; }
     std::pair<pagmo::vector_double, pagmo::vector_double> get_bounds() const override;
     pagmo::vector_double::size_type get_nobj() const override;
     std::string get_name() const override;
