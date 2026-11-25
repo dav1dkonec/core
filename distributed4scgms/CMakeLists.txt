@@ -29,3 +29,12 @@ add_subdirectory(./src/udp_chain)
 
 # Add UDA
 add_subdirectory(./src/uda)
+
+# SmartCGMS solvers travel to workers as uda_wrapper, so both ends must know the type before a unit
+# is deserialized. The worker calls nothing in it, which --as-needed would take for unused.
+cmake_policy(SET CMP0079 NEW)
+target_link_libraries(${PROJ} uda_wrapper)
+target_link_libraries(distributed-main-example uda_wrapper)
+if(UNIX AND NOT APPLE)
+    target_link_options(distributed-main-example PRIVATE "LINKER:--no-as-needed")
+endif()

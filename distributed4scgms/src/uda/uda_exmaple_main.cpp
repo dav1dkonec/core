@@ -69,7 +69,7 @@ bool run_test(const scgms::TSolver_Descriptor& desc,
 
     try
     {
-        const pagmo::algorithm algo{uda_wrapper{desc.id, max_generations, pop_size}};
+        const pagmo::algorithm algo{uda_wrapper{desc.id, max_generations}};
         pagmo::population pop{prob, pop_size};
 
         const auto t0 = std::chrono::high_resolution_clock::now();

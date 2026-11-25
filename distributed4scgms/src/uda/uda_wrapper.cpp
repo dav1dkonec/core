@@ -1,8 +1,12 @@
 #include "uda_wrapper.h"
 
-uda_wrapper::uda_wrapper(const GUID& solver_id, const size_t max_generations, const size_t population_size): m_solver_id(solver_id),
-    m_max_generations(max_generations),
-    m_population_size(population_size)
+#include <pagmo/bfe.hpp>
+#include <scgms/utils/string_utils.h>
+
+#include <algorithm>
+
+uda_wrapper::uda_wrapper(const GUID& solver_id, const size_t max_generations): m_solver_id(solver_id),
+    m_max_generations(max_generations)
 {
 }
 
@@ -30,8 +34,10 @@ pagmo::population uda_wrapper::evolve(pagmo::population pop) const
     {
         pagmo::problem* prob;
         size_t problem_size;
+        // Spreads a batch over the cores when the problem allows concurrent fitness calls
+        pagmo::bfe evaluator;
     };
-    TCtx ctx{&prob, problem_size};
+    TCtx ctx{&prob, problem_size, pagmo::bfe{}};
 
     // Objective function - SCGMS calls this with batches of population individuals (solutions)
     auto objective = [](const void* data, const size_t count, const double* solutions,
@@ -39,16 +45,19 @@ pagmo::population uda_wrapper::evolve(pagmo::population pop) const
     {
         const auto* ctx = reinterpret_cast<const TCtx*>(data);
 
-        for (size_t i = 0; i < count; ++i)
+        // An exception must not cross into the solver's library
+        try
         {
-            const pagmo::vector_double x(solutions + i * ctx->problem_size,
-                                         solutions + i * ctx->problem_size + ctx->problem_size);
+            const pagmo::vector_double dvs(solutions, solutions + count * ctx->problem_size);
+            const pagmo::vector_double fvs = ctx->evaluator(*ctx->prob, dvs);
 
-            const pagmo::vector_double f = ctx->prob->fitness(x);
-
-            double* slot = fitness + i * solver::Maximum_Objectives_Count;
-            for (size_t j = 0; j < f.size(); ++j)
-                slot[j] = f[j];
+            const size_t nf = ctx->prob->get_nf();
+            for (size_t i = 0; i < count; ++i)
+                std::copy_n(fvs.data() + i * nf, nf, fitness + i * solver::Maximum_Objectives_Count);
+        }
+        catch (const std::exception&)
+        {
+            return FALSE;
         }
         return TRUE;
     };
@@ -65,7 +74,7 @@ pagmo::population uda_wrapper::evolve(pagmo::population pop) const
         objective, // objective function (see above)
         nullptr, // no comparator
         m_max_generations,
-        m_population_size,
+        pop.size(),
         std::numeric_limits<double>::min()
     };
 
@@ -85,14 +94,16 @@ pagmo::population uda_wrapper::evolve(pagmo::population pop) const
     return pop;
 }
 
+// The controller keeps work rates per algorithm name, so each solver needs its own
 std::string uda_wrapper::get_name() const
 {
-    return "scgms_solver_uda";
+    return "SmartCGMS solver " + Narrow_WString(GUID_To_WString(m_solver_id));
 }
 
 std::string uda_wrapper::get_extra_info() const
 {
     return "Wrapper for solver::Solve_Generic to be used as UDA on Pagmo problems\n"
-        "max_generations : " + std::to_string(m_max_generations) + "\n"
-        "population_size : " + std::to_string(m_population_size);
+        "max_generations : " + std::to_string(m_max_generations);
 }
+
+PAGMO_S11N_ALGORITHM_IMPLEMENT(uda_wrapper)
