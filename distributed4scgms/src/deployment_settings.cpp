@@ -158,6 +158,23 @@ std::optional<deployment_settings::TSettings> deployment_settings::Parse(const w
             }
             settings.island_cycle_count = cycles;
         }
+        else if (key == "solvers")
+        {
+            std::vector<GUID> solvers;
+            for (size_t from = 0; from <= value.size();)
+            {
+                const size_t to = std::min(value.find(',', from), value.size());
+                bool ok = false;
+                solvers.push_back(WString_To_GUID(Widen_String(value.substr(from, to - from)), ok));
+                if (!ok)
+                {
+                    error = "solvers must be GUIDs separated by commas: " + value;
+                    return std::nullopt;
+                }
+                from = to + 1;
+            }
+            settings.solvers = std::move(solvers);
+        }
         else if (key == "heterogeneity_policy")
         {
             settings.policy = parse_policy(value);

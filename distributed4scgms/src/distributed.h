@@ -66,6 +66,7 @@
 #include "TUdpParams.h"
 #include "udp_dll_wrapper.h"
 #include "udp_registry.h"
+#include "uda_wrapper.h"
 #include "pagmo/algorithms/de.hpp"
 #include "pagmo/algorithms/gaco.hpp"
 #include "mo_benchmark.h"
@@ -256,9 +257,21 @@ namespace scgms_distributed_solver
 
             // 3) Construct our Algorithms (MO or SO
             //####################################################
-            const algorithm_factory makeAlgorithms = numOfObjectives == 1
-                                                         ? algorithm_factory{construct_so_algorithms}
-                                                         : algorithm_factory{construct_mo_algorithms};
+            algorithm_factory makeAlgorithms = numOfObjectives == 1
+                                                   ? algorithm_factory{construct_so_algorithms}
+                                                   : algorithm_factory{construct_mo_algorithms};
+            if (configuredValues.solvers)
+            {
+                makeAlgorithms = [solvers = *configuredValues.solvers](const size_t generationCount)
+                {
+                    std::vector<pagmo::algorithm> portfolio;
+                    for (const auto& id : solvers)
+                    {
+                        portfolio.emplace_back(uda_wrapper{id, generationCount});
+                    }
+                    return portfolio;
+                };
+            }
 
             // 4) Set up distributed solver + hints
             //####################################################
@@ -273,7 +286,7 @@ namespace scgms_distributed_solver
             // Reported only now; before enable_logging() the library logger has no sinks.
             dist_logger()->info("Deployment: address {} ({}), expected workers {} ({}), cache dir {}"
                                 " ({}), connect timeout {} s ({}), policy {} ({}), cycles {} ({}),"
-                                " island cycles {} ({})",
+                                " island cycles {} ({}), solvers {}",
                                 controllerAddress, address.source, expectedWorkerCount, workers.source,
                                 cache.value.empty() ? std::string{"built-in"} : cache.value, cache.source,
                                 connectTimeout.count() / 1000.0,
@@ -281,7 +294,9 @@ namespace scgms_distributed_solver
                                 deployment_settings::Policy_Name(policy),
                                 configuredValues.policy ? "option" : "default",
                                 cycleCount, configuredValues.cycle_count ? "option" : "default",
-                                islandCycleCount, configuredValues.island_cycle_count ? "option" : "default");
+                                islandCycleCount, configuredValues.island_cycle_count ? "option" : "default",
+                                configuredValues.solvers ? std::to_string(configuredValues.solvers->size()) + " (option)"
+                                                         : std::string{"pagmo portfolio (default)"});
 
             // Must stay after enable_logging(), the verdict goes to the library logger.
             if (solveChain && !Read_Env(Env_Verify).empty())

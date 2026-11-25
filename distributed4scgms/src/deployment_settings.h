@@ -41,6 +41,9 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <vector>
+
+#include <scgms/rtl/guid.h>
 
 #include "distributed_solver.h"
 
@@ -59,6 +62,8 @@ namespace deployment_settings
         std::optional<size_t> cycle_count{};
         // Cycles of each node's own archipelago within one unit, for migration between its cores
         std::optional<size_t> island_cycle_count{};
+        // SmartCGMS solvers to run instead of the pagmo portfolio, the fastest node taking the first
+        std::optional<std::vector<GUID>> solvers{};
     };
 
     /**
