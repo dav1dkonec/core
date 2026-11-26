@@ -38,3 +38,6 @@ target_link_libraries(distributed-main-example uda_wrapper)
 if(UNIX AND NOT APPLE)
     target_link_options(distributed-main-example PRIVATE "LINKER:--no-as-needed")
 endif()
+# uda_wrapper pulls in SmartCGMS, which loads this filter with its own udp_registry; exporting the
+# worker's symbols lets the filter bind to the worker's configured registry instead
+set_target_properties(distributed-main-example PROPERTIES ENABLE_EXPORTS ON)
