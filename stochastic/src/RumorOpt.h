@@ -255,10 +255,14 @@ class CRumor_Opt {
 				trimmed_hints.push_back(mUpper_Bound.min(mLower_Bound.max(Vector_2_Solution<TUsed_Solution>(mSetup.hints[hint_indexes[i]], mSetup.problem_size))));
 			}
 
-			// b) check their fitness in parallel
-			std::for_each(std::execution::par_unseq, hint_indexes.begin(), hint_indexes.end(), [this, &trimmed_hints, &hint_fitness, &hint_validity](auto& hint_idx) {
-				hint_validity[hint_idx] = mSetup.objective(mSetup.data, 1, trimmed_hints[hint_idx].data(), hint_fitness[hint_idx].data()) == TRUE;
-			});
+			// b) check their fitness as one batch, so that the objective can evaluate it in parallel
+			std::vector<double> hint_block;
+			hint_block.reserve(mSetup.hint_count * mSetup.problem_size);
+			for (const auto& hint : trimmed_hints) {
+				hint_block.insert(hint_block.end(), hint.data(), hint.data() + mSetup.problem_size);
+			}
+			const bool hints_evaluated = mSetup.objective(mSetup.data, mSetup.hint_count, hint_block.data(), hint_fitness.data()->data()) == TRUE;
+			std::fill(hint_validity.begin(), hint_validity.end(), hints_evaluated);
 
 			if (initialized_count < mSetup.hint_count) {
 				// and sort the select up to the initialized_count best of them - if actually needed

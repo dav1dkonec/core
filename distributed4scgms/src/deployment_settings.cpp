@@ -59,7 +59,7 @@ namespace
         return true;
     }
 
-    bool parse_seconds(const std::string& text, double& out)
+    bool parse_positive(const std::string& text, double& out)
     {
         char* end = nullptr;
         out = std::strtod(text.c_str(), &end);
@@ -131,7 +131,7 @@ std::optional<deployment_settings::TSettings> deployment_settings::Parse(const w
         else if (key == "worker_connect_timeout_s")
         {
             double seconds = 0;
-            if (!parse_seconds(value, seconds))
+            if (!parse_positive(value, seconds))
             {
                 error = "worker_connect_timeout_s must be a positive number of seconds: " + value;
                 return std::nullopt;
@@ -157,6 +157,26 @@ std::optional<deployment_settings::TSettings> deployment_settings::Parse(const w
                 return std::nullopt;
             }
             settings.island_cycle_count = cycles;
+        }
+        else if (key == "stop_epsilon")
+        {
+            double epsilon = 0;
+            if (!parse_positive(value, epsilon))
+            {
+                error = "stop_epsilon must be a positive relative improvement, e.g. 0.001: " + value;
+                return std::nullopt;
+            }
+            settings.stop_epsilon = epsilon;
+        }
+        else if (key == "stop_window")
+        {
+            size_t window = 0;
+            if (!parse_count(value, window))
+            {
+                error = "stop_window must be a whole number of generations, 0 turns it off: " + value;
+                return std::nullopt;
+            }
+            settings.stop_window = window;
         }
         else if (key == "solvers")
         {

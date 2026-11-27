@@ -64,6 +64,9 @@ namespace deployment_settings
         std::optional<size_t> island_cycle_count{};
         // SmartCGMS solvers to run instead of the pagmo portfolio, the fastest node taking the first
         std::optional<std::vector<GUID>> solvers{};
+        // Stopping point: relative improvement threshold and window in generations (0 turns it off)
+        std::optional<double> stop_epsilon{};
+        std::optional<size_t> stop_window{};
     };
 
     /**
