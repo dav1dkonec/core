@@ -163,7 +163,7 @@ std::optional<deployment_settings::TSettings> deployment_settings::Parse(const w
             double epsilon = 0;
             if (!parse_positive(value, epsilon))
             {
-                error = "stop_epsilon must be a positive relative improvement, e.g. 0.001: " + value;
+                error = "stop_epsilon must be a positive relative improvement, e.g. 0.005: " + value;
                 return std::nullopt;
             }
             settings.stop_epsilon = epsilon;

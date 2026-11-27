@@ -210,7 +210,7 @@ namespace scgms_distributed_solver
             const auto policy = configuredValues.policy.value_or(heterogeneity_policy::BY_POPULATION);
             const size_t cycleCount = configuredValues.cycle_count.value_or(1);
             const size_t islandCycleCount = configuredValues.island_cycle_count.value_or(1);
-            const double stopEpsilon = configuredValues.stop_epsilon.value_or(0.001);
+            const double stopEpsilon = configuredValues.stop_epsilon.value_or(0.005);
             const size_t stopWindow = configuredValues.stop_window.value_or(5);
 
             const auto address = Resolve(configuredValues.controller_address, Env_Controller_Address,
