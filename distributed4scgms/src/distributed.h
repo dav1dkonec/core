@@ -47,11 +47,13 @@
 #include <numeric>
 #include <limits>
 #include <chrono>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <format>
 #include <iostream>
 #include <optional>
+#include <string_view>
 
 #include <pagmo/types.hpp>
 #include <pagmo/problem.hpp>
@@ -165,6 +167,46 @@ namespace scgms_distributed_solver
 
         // Read again through the overload that parses and warns about a malformed value.
         return {Read_Env(envName, fallback), "env"};
+    }
+
+    // Identifies a chain problem for calibration: the body without the optimized parameters, whose
+    // values are hints rewritten by every run, then the data set and the bounds.
+    inline std::string Problem_Fingerprint(const solver::TSolver_Setup& setup, const std::string& datasetKey)
+    {
+        const auto& problem = *setup.optimizing_problem;
+        std::vector<std::string> optimizedKeys;
+        for (size_t i = 0; i < problem.parameter_count; ++i)
+        {
+            optimizedKeys.push_back(Narrow_WChar(problem.parameters[i].config_name));
+        }
+
+        std::string content;
+        const std::string_view body{problem.body_ini, problem.body_ini_len};
+        for (size_t begin = 0; begin < body.size();)
+        {
+            const size_t end = std::min(body.find('\n', begin), body.size());
+            const auto line = body.substr(begin, end - begin);
+            auto key = line.substr(0, line.find('='));
+            while (!key.empty() && std::isspace(static_cast<unsigned char>(key.back())))
+            {
+                key.remove_suffix(1);
+            }
+            if (std::find(optimizedKeys.begin(), optimizedKeys.end(), key) == optimizedKeys.end())
+            {
+                content.append(line).push_back('\n');
+            }
+            begin = end + 1;
+        }
+
+        content.append(datasetKey).push_back('\n');
+        const auto append_doubles = [&content, &setup](const double* values) {
+            content.append(reinterpret_cast<const char*>(values), setup.problem_size * sizeof(double));
+        };
+        append_doubles(setup.lower_bound);
+        append_doubles(setup.upper_bound);
+
+        const auto* bytes = reinterpret_cast<const std::byte*>(content.data());
+        return blob_registry::make_key({bytes, bytes + content.size()});
     }
 
     //#############################################################################################
@@ -310,6 +352,10 @@ namespace scgms_distributed_solver
             // The same allowance covers a worker that drops off mid-unit and comes back
             distSolver.set_worker_rejoin_timeout(connectTimeout);
             distSolver.set_stopping_point(stopEpsilon, stopWindow);
+            if (solveChain)
+            {
+                distSolver.set_problem_fingerprint(Problem_Fingerprint(mSetup, datasetKey));
+            }
 
             // Without this wait the islands are handed to whoever happens to be connected,
             // which forces the even split and leaves the capability-based plan unused.
