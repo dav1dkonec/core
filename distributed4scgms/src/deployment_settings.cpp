@@ -69,7 +69,7 @@ namespace
     std::optional<heterogeneity_policy> parse_policy(const std::string& text)
     {
         if (text == "by_population") return heterogeneity_policy::BY_POPULATION;
-        if (text == "by_both") return heterogeneity_policy::BY_BOTH;
+        if (text == "by_convergence") return heterogeneity_policy::BY_CONVERGENCE;
         if (text == "by_generations") return heterogeneity_policy::BY_GENERATIONS;
         return std::nullopt;
     }
@@ -178,6 +178,16 @@ std::optional<deployment_settings::TSettings> deployment_settings::Parse(const w
             }
             settings.stop_window = window;
         }
+        else if (key == "cycle_time_limit")
+        {
+            double seconds = 0;
+            if (!parse_positive(value, seconds))
+            {
+                error = "cycle_time_limit must be a positive number of seconds: " + value;
+                return std::nullopt;
+            }
+            settings.cycle_time_limit_s = seconds;
+        }
         else if (key == "solvers")
         {
             std::vector<GUID> solvers;
@@ -200,7 +210,7 @@ std::optional<deployment_settings::TSettings> deployment_settings::Parse(const w
             settings.policy = parse_policy(value);
             if (!settings.policy)
             {
-                error = "heterogeneity_policy is by_population, by_both or by_generations: " + value;
+                error = "heterogeneity_policy is by_population, by_convergence or by_generations: " + value;
                 return std::nullopt;
             }
         }
@@ -219,7 +229,7 @@ const char* deployment_settings::Policy_Name(const heterogeneity_policy policy)
     switch (policy)
     {
     case heterogeneity_policy::BY_POPULATION: return "by_population";
-    case heterogeneity_policy::BY_BOTH: return "by_both";
+    case heterogeneity_policy::BY_CONVERGENCE: return "by_convergence";
     case heterogeneity_policy::BY_GENERATIONS: return "by_generations";
     }
 

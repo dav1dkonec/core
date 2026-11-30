@@ -67,6 +67,8 @@ namespace deployment_settings
         // Stopping point: relative improvement threshold and window in generations (0 turns it off)
         std::optional<double> stop_epsilon{};
         std::optional<size_t> stop_window{};
+        // Longest cycle in seconds that by_convergence plans, by cutting generations
+        std::optional<double> cycle_time_limit_s{};
     };
 
     /**

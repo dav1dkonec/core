@@ -330,7 +330,8 @@ namespace scgms_distributed_solver
             // Reported only now; before enable_logging() the library logger has no sinks.
             dist_logger()->info("Deployment: address {} ({}), expected workers {} ({}), cache dir {}"
                                 " ({}), connect timeout {} s ({}), policy {} ({}), cycles {} ({}),"
-                                " island cycles {} ({}), solvers {}, stopping point epsilon {} window {}",
+                                " island cycles {} ({}), solvers {}, stopping point epsilon {} window {},"
+                                " cycle time limit {}",
                                 controllerAddress, address.source, expectedWorkerCount, workers.source,
                                 cache.value.empty() ? std::string{"built-in"} : cache.value, cache.source,
                                 connectTimeout.count() / 1000.0,
@@ -341,7 +342,10 @@ namespace scgms_distributed_solver
                                 islandCycleCount, configuredValues.island_cycle_count ? "option" : "default",
                                 configuredValues.solvers ? std::to_string(configuredValues.solvers->size()) + " (option)"
                                                          : std::string{"pagmo portfolio (default)"},
-                                stopEpsilon, stopWindow);
+                                stopEpsilon, stopWindow,
+                                configuredValues.cycle_time_limit_s
+                                    ? std::format("{} s (option)", *configuredValues.cycle_time_limit_s)
+                                    : std::string{"none (default)"});
 
             // Must stay after enable_logging(), the verdict goes to the library logger.
             if (solveChain && !Read_Env(Env_Verify).empty())
@@ -352,6 +356,11 @@ namespace scgms_distributed_solver
             // The same allowance covers a worker that drops off mid-unit and comes back
             distSolver.set_worker_rejoin_timeout(connectTimeout);
             distSolver.set_stopping_point(stopEpsilon, stopWindow);
+            if (configuredValues.cycle_time_limit_s)
+            {
+                distSolver.set_cycle_time_limit(std::chrono::milliseconds{
+                    std::llround(*configuredValues.cycle_time_limit_s * 1000.0)});
+            }
             if (solveChain)
             {
                 distSolver.set_problem_fingerprint(Problem_Fingerprint(mSetup, datasetKey));
