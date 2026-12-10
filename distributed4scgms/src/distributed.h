@@ -251,7 +251,6 @@ namespace scgms_distributed_solver
             const auto& configuredValues = *parsed;
             const auto policy = configuredValues.policy.value_or(heterogeneity_policy::BY_POPULATION);
             const size_t cycleCount = configuredValues.cycle_count.value_or(1);
-            const size_t islandCycleCount = configuredValues.island_cycle_count.value_or(1);
             const double stopEpsilon = configuredValues.stop_epsilon.value_or(0.005);
             const size_t stopWindow = configuredValues.stop_window.value_or(5);
 
@@ -320,8 +319,7 @@ namespace scgms_distributed_solver
             // 4) Set up distributed solver + hints
             //####################################################
             distributed_solver distSolver{
-                controllerAddress, expectedWorkerCount, load_balancing_strategy::BY_PERFORMANCE, policy,
-                islandCycleCount
+                controllerAddress, expectedWorkerCount, load_balancing_strategy::BY_PERFORMANCE, policy
             };
 
             // Enable logging
@@ -330,7 +328,7 @@ namespace scgms_distributed_solver
             // Reported only now; before enable_logging() the library logger has no sinks.
             dist_logger()->info("Deployment: address {} ({}), expected workers {} ({}), cache dir {}"
                                 " ({}), connect timeout {} s ({}), policy {} ({}), cycles {} ({}),"
-                                " island cycles {} ({}), solvers {}, stopping point epsilon {} window {},"
+                                " solvers {}, stopping point epsilon {} window {},"
                                 " cycle time limit {}",
                                 controllerAddress, address.source, expectedWorkerCount, workers.source,
                                 cache.value.empty() ? std::string{"built-in"} : cache.value, cache.source,
@@ -339,7 +337,6 @@ namespace scgms_distributed_solver
                                 deployment_settings::Policy_Name(policy),
                                 configuredValues.policy ? "option" : "default",
                                 cycleCount, configuredValues.cycle_count ? "option" : "default",
-                                islandCycleCount, configuredValues.island_cycle_count ? "option" : "default",
                                 configuredValues.solvers ? std::to_string(configuredValues.solvers->size()) + " (option)"
                                                          : std::string{"pagmo portfolio (default)"},
                                 stopEpsilon, stopWindow,
