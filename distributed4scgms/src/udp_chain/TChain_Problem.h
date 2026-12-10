@@ -110,7 +110,8 @@ private:
     void Report_Failure(const std::string& stage) const;
     void Report_Failure(const std::string& stage, refcnt::Swstr_list& errors) const;
     static void Report(const std::string& message);
-    void Note_Metric(double metric) const;
+    // Counts whether a harvest gave all objectives finite
+    void Note_Metric(bool finite) const;
 
     // Evaluates the midpoint of the bounds, so two nodes can be compared on one candidate.
     void Report_Reference_Metric() const;

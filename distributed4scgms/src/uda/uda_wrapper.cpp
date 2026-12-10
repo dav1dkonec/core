@@ -3,6 +3,8 @@
 #include <pagmo/bfe.hpp>
 #include <scgms/utils/string_utils.h>
 
+#include "fitness_order.h"
+
 #include <algorithm>
 
 uda_wrapper::uda_wrapper(const GUID& solver_id, const size_t max_generations): m_solver_id(solver_id),
@@ -19,8 +21,12 @@ pagmo::population uda_wrapper::evolve(pagmo::population pop) const
     const auto [lb, ub] = prob.get_bounds();
     const size_t problem_size = lb.size();
 
+    // pagmo's champion and worst exist for one objective only, so the population is ranked here
+    const size_t nobj = prob.get_nobj();
+    const auto ranked = rank_best(pop.get_f(), nobj, pop.size());
+
     // Output buffer
-    std::vector<double> solution = pop.champion_x();
+    std::vector<double> solution = pop.get_x()[ranked.front()];
 
     // Build hints for SCGMS solver
     const auto& dvs = pop.get_x();
@@ -87,8 +93,8 @@ pagmo::population uda_wrapper::evolve(pagmo::population pop) const
     const pagmo::vector_double best_f = prob.fitness(solution);
 
     // Replace the worst individual - pagmo algorithms don't grow the population
-    const auto worst_idx = pop.worst_idx();
-    if (best_f[0] < pop.get_f()[worst_idx][0])
+    const auto worst_idx = ranked.back();
+    if (default_better(fitness_view{best_f}.first(nobj), fitness_view{pop.get_f()[worst_idx]}.first(nobj)))
         pop.set_xf(worst_idx, solution, best_f);
 
     return pop;

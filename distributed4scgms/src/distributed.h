@@ -356,6 +356,16 @@ namespace scgms_distributed_solver
             // The same allowance covers a worker that drops off mid-unit and comes back
             distSolver.set_worker_rejoin_timeout(connectTimeout);
             distSolver.set_stopping_point(stopEpsilon, stopWindow);
+            // The comparator is code in this process and cannot be sent to workers,
+            // so only the controller ranks by it; workers use default_better()
+            if (const auto comparator = mSetup.comparator)
+            {
+                distSolver.set_comparator([comparator](const fitness_view a, const fitness_view b)
+                {
+                    return comparator(a.data(), b.data(), a.size()) != FALSE;
+                });
+                dist_logger()->info("Individuals are ranked by the comparator of the solver setup");
+            }
             if (configuredValues.cycle_time_limit_s)
             {
                 distSolver.set_cycle_time_limit(std::chrono::milliseconds{

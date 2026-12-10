@@ -5,6 +5,7 @@
 #include <scgms/rtl/referencedImpl.h>
 #include <scgms/utils/string_utils.h>
 
+#include "fitness_order.h"
 #include "logger_init.h"
 
 #include <chrono>
@@ -267,6 +268,18 @@ namespace
 
     // Set on a worker to have it evaluate the reference candidate once.
     constexpr const char* Env_Verify = "SCGMS_DISTRIBUTED_VERIFY";
+
+    // All objectives of one candidate, for the diagnostic reports
+    std::string Format_Objectives(const fitness_view objectives, const std::streamsize precision)
+    {
+        std::ostringstream text;
+        text.precision(precision);
+        for (size_t i = 0; i < objectives.size(); ++i)
+        {
+            text << (i ? ", " : "") << objectives[i];
+        }
+        return text.str();
+    }
 }
 
 extern "C" void set_dist_log_sink(void (*sink)(int, const char*))
@@ -290,10 +303,10 @@ void TChain_Problem::Report(const std::string& message)
     }
 }
 
-void TChain_Problem::Note_Metric(const double metric) const
+void TChain_Problem::Note_Metric(const bool finite) const
 {
     // Only the first Non_Finite_Run harvests count, so the thread that completes them reports, in any order
-    if (++mHarvests > Non_Finite_Run || std::isfinite(metric))
+    if (++mHarvests > Non_Finite_Run || finite)
     {
         return;
     }
@@ -480,14 +493,11 @@ pagmo::vector_double TChain_Problem::fitness(const pagmo::vector_double& x) cons
 
         // The value matters as much as the count: two nodes agreeing on both evaluated the
         // same chain, and GACO is deterministic for a given population and seed.
-        std::ostringstream metric;
-        metric.precision(10);
-        metric << result[0];
-
         Report("chain evaluated in " + std::to_string(elapsed) + " ms, " + std::to_string(replayed)
                + " of " + std::to_string(mEvents.size()) + " events replayed, "
                + std::to_string(harvested) + " of " + std::to_string(mParams.objectives_count)
-               + " objectives harvested, metric " + metric.str());
+               + " objectives harvested, metric "
+               + Format_Objectives({result.data(), mParams.objectives_count}, 10));
     }
 
     Push_Configuration(std::move(configuration));
@@ -505,7 +515,7 @@ pagmo::vector_double TChain_Problem::fitness(const pagmo::vector_double& x) cons
     }
     else
     {
-        Note_Metric(result[0]);
+        Note_Metric(all_finite({result.data(), mParams.objectives_count}));
     }
 
     result.resize(mParams.objectives_count);
@@ -583,12 +593,9 @@ void TChain_Problem::Report_Reference_Metric() const
         candidate[i] = 0.5 * (lower[i] + upper[i]);
     }
 
-    std::ostringstream metric;
-    metric.precision(12);
-    metric << fitness(candidate)[0];
 
     Report("reference candidate (midpoint of " + std::to_string(candidate.size())
-           + " bounds) metric " + metric.str());
+           + " bounds) metric " + Format_Objectives(fitness(candidate), 12));
 }
 
 std::string TChain_Problem::get_lib_file_name()

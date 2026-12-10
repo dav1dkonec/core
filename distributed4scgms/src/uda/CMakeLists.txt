@@ -10,7 +10,7 @@ ENDIF()
 
 SCGMS_ADD_LIBRARY(${PROJ} SHARED ${SRC_FILES})
 
-# Linking against distributed might not be necessary
+# For fitness_order, the rule that ranks the population
 target_link_libraries(${PROJ} distributed pagmo)
 
 SCGMS_LINK_COMMON_LIBRARIES(${PROJ})
