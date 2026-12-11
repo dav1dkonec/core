@@ -43,6 +43,7 @@
 #include <scgms/utils/string_utils.h>
 
 #include <algorithm>
+#include <array>
 #include <vector>
 #include <numeric>
 #include <limits>
@@ -54,6 +55,7 @@
 #include <iostream>
 #include <optional>
 #include <string_view>
+#include <unordered_set>
 
 #include <pagmo/types.hpp>
 #include <pagmo/problem.hpp>
@@ -62,6 +64,7 @@
 #include "blob_registry.h"
 #include "deployment_settings.h"
 #include "descriptor.h"
+#include "../../nlopt4scgms/src/descriptor.h"
 #include "chain_dataset.h"
 #include "chain_verification.h"
 #include "distributed_solver.h"
@@ -362,6 +365,21 @@ namespace scgms_distributed_solver
                     return comparator(a.data(), b.data(), a.size()) != FALSE;
                 });
                 dist_logger()->info("Individuals are ranked by the comparator of the solver setup");
+            }
+            // NLopt's local methods start from one point and evolve no population
+            if (configuredValues.solvers)
+            {
+                constexpr std::array local_methods{nlopt::newuoa_id, nlopt::bobyqa_id, nlopt::simplex_id,
+                                                   nlopt::subplex_id, nlopt::praxis_id, nlopt::cobyla_id};
+                std::unordered_set<std::string> populationFree;
+                for (const auto& id : *configuredValues.solvers)
+                {
+                    if (std::ranges::find(local_methods, id) != local_methods.end())
+                    {
+                        populationFree.insert(uda_wrapper{id, 0}.get_name());
+                    }
+                }
+                distSolver.set_population_free_algorithms(std::move(populationFree));
             }
             if (configuredValues.cycle_time_limit_s)
             {

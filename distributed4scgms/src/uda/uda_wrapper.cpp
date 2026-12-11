@@ -28,12 +28,12 @@ pagmo::population uda_wrapper::evolve(pagmo::population pop) const
     // Output buffer
     std::vector<double> solution = pop.get_x()[ranked.front()];
 
-    // Build hints for SCGMS solver
+    // Hints best first: solvers seed from the first ones, a local method from hints[0] alone
     const auto& dvs = pop.get_x();
     std::vector<const double*> hint_ptrs;
     hint_ptrs.reserve(dvs.size());
-    for (const auto& dv : dvs)
-        hint_ptrs.push_back(dv.data());
+    for (const size_t i : ranked)
+        hint_ptrs.push_back(dvs[i].data());
 
     // Context passed to the SCGMS objective function as the data parameter
     struct TCtx
