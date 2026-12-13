@@ -41,16 +41,24 @@
 #include <scgms/rtl/SolverLib.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <limits>
 #include <mutex>
+#include <numeric>
+#include <tuple>
+#include <vector>
 
 #if !defined(PAGMO_WITH_EIGEN3)
 #define PAGMO_WITH_EIGEN3
 #endif
 
 #include <pagmo/types.hpp>
+#include <pagmo/algorithm.hpp>
+#include <pagmo/bfe.hpp>
+#include <pagmo/population.hpp>
 #include <pagmo/problem.hpp>
-#include <pagmo/island.hpp>
-#include <pagmo/archipelago.hpp>
+#include <pagmo/rng.hpp>
+#include <pagmo/utils/generic.hpp>
 #include <pagmo/utils/multi_objective.hpp>
 
 #include <pagmo/algorithms/pso.hpp>
@@ -173,22 +181,41 @@ namespace pagmo2
 		{
 		}
 
-		//TODO: override thise to enable batch fitness computation
-		//vector_double batch_fitness(const vector_double&) const;  - fitness should just call this one
-		//bool has_batch_fitness() const;
-
-		pagmo::vector_double fitness(const pagmo::vector_double& x) const
+		// One objective call for the whole batch, so that the objective can spread it over the cores
+		pagmo::vector_double batch_fitness(const pagmo::vector_double& dvs) const
 		{
 			assert(mSetup.problem_size>0);
 
-			const auto solution = mRemap.Expand_Solution(x);
+			const size_t dim = mRemap.problem_size();
+			const size_t count = dvs.size() / dim;
 
-			pagmo::vector_double result(solver::Maximum_Objectives_Count, std::numeric_limits<double>::quiet_NaN());
-			//mSetup.objective may expect all the solver::TFitness
-			mSetup.objective(mSetup.data, 1, solution.data(), result.data());
-			//should it fail, result should remain set to nan 
-			result.resize(mSetup.objectives_count); //pagmo expects actual objective count
+			std::vector<double> solutions;
+			solutions.reserve(count * mSetup.problem_size);
+			for (size_t i = 0; i < count; i++)
+			{
+				const auto first = dvs.begin() + static_cast<std::ptrdiff_t>(i * dim);
+				const auto solution = mRemap.Expand_Solution(pagmo::vector_double(first, first + static_cast<std::ptrdiff_t>(dim)));
+				solutions.insert(solutions.end(), solution.begin(), solution.end());
+			}
+
+			//mSetup.objective may expect all the solver::TFitness; should it fail, they remain set to nan
+			std::vector<double> fitness(count * solver::Maximum_Objectives_Count, std::numeric_limits<double>::quiet_NaN());
+			mSetup.objective(mSetup.data, count, solutions.data(), fitness.data());
+
+			//pagmo expects the actual objective count
+			pagmo::vector_double result;
+			result.reserve(count * mSetup.objectives_count);
+			for (size_t i = 0; i < count; i++)
+			{
+				const auto first = fitness.begin() + static_cast<std::ptrdiff_t>(i * solver::Maximum_Objectives_Count);
+				result.insert(result.end(), first, first + static_cast<std::ptrdiff_t>(mSetup.objectives_count));
+			}
 			return result;
+		}
+
+		pagmo::vector_double fitness(const pagmo::vector_double& x) const
+		{
+			return batch_fitness(x);
 		}
 
 		std::pair<pagmo::vector_double, pagmo::vector_double> get_bounds() const
@@ -215,62 +242,46 @@ protected:
 
 protected:
 	template <typename TSolver>
-	std::tuple<bool, pagmo::vector_double> Execute_Solver(solver::TSolver_Progress& progress, TSolver&& solver)
+	std::tuple<bool, pagmo::vector_double> Execute_Solver(solver::TSolver_Progress& progress, TSolver solver)
 	{
-		pagmo::vector_double champion_x(mRemap.problem_size(), std::numeric_limits<double>::quiet_NaN());
-		bool succeeded = false;
+		pagmo::problem prob{pagmo2::TProblem{mSetup, progress}};
 
-		auto my_problem = pagmo2::TProblem{mSetup, progress};
-
-		pagmo::problem prob{std::move(my_problem)};
-
-		pagmo::algorithm algo{solver};
+		//algorithms that support it evaluate each generation as one batch
+		if constexpr (requires { solver.set_bfe(pagmo::bfe{}); })
+			solver.set_bfe(pagmo::bfe{});
+		pagmo::algorithm algo{std::move(solver)};
 		algo.set_verbosity(0/*10*/);
 
+		//one population on all cores; at least 8 and divisible by 4, as some algorithms require
+		const size_t population_size = std::max(static_cast<size_t>(8), (mSetup.population_size + 3) / 4 * 4);
 
-		//isle population must be greater at least and divisable by 4
-		size_t isle_population = std::max(static_cast<size_t>(8),
-		                                  mSetup.population_size / std::thread::hardware_concurrency());
-		isle_population += isle_population % 4;
-
-		pagmo::archipelago archi{std::thread::hardware_concurrency(), algo, prob, isle_population};
-		///pagmo::archipelago archi{ 2, algo, prob, 8 };
-		//pagmo::archipelago archi{ 1, algo, prob, mSetup.population_size };
-
-		if (mSetup.hint_count > 0)
+		//the hints first, random individuals for the rest, all evaluated as one batch
+		const size_t nx = prob.get_nx(), nf = prob.get_nf();
+		const size_t hint_count = std::min(mSetup.hint_count, population_size);
+		pagmo::vector_double dvs;
+		dvs.reserve(population_size * nx);
+		for (size_t i = 0; i < hint_count; i++)
 		{
-			//insert the hints into the population
-			for (auto& isle : archi)
-			{
-				auto population = isle.get_population();
-				const size_t pop_size = population.size();
-				for (size_t i = 0; i < std::min(mSetup.hint_count, pop_size); i++)
-				{
-					population.set_x(i, mRemap.Reduce_Solution(mSetup.hints[i]));
-				}
-				isle.set_population(population);
-			}
+			const auto hint = mRemap.Reduce_Solution(mSetup.hints[i]);
+			dvs.insert(dvs.end(), hint.begin(), hint.end());
 		}
 
-		archi.evolve();
-		archi.wait_check();
+		pagmo::detail::random_engine_type random_engine(pagmo::random_device::next());
+		const auto random = pagmo::batch_random_decision_vector(prob, population_size - hint_count, random_engine);
+		dvs.insert(dvs.end(), random.begin(), random.end());
 
-		succeeded = archi.status() == pagmo::evolve_status::idle;
+		const auto fvs = pagmo::bfe{}(prob, dvs);
+		pagmo::population population{prob};
+		for (size_t i = 0; i < population_size; i++)
+			population.push_back(pagmo::vector_double(dvs.begin() + static_cast<std::ptrdiff_t>(i * nx), dvs.begin() + static_cast<std::ptrdiff_t>((i + 1) * nx)),
+			                     pagmo::vector_double(fvs.begin() + static_cast<std::ptrdiff_t>(i * nf), fvs.begin() + static_cast<std::ptrdiff_t>((i + 1) * nf)));
 
+		population = algo.evolve(population);
 
 		//with a single-objective, we could just call get_champion_x
 		//but this code works with both single- and multi-objective
-		std::vector<pagmo::vector_double> all_solutions, all_fitnesses;
-		for (size_t i = 0; i < archi.size(); i++)
-		{
-			auto population = archi[i].get_population();
-			auto solutions = population.get_x();
-			all_solutions.insert(all_solutions.end(), solutions.begin(), solutions.end());
-
-			auto fitnesses = population.get_f();
-			all_fitnesses.insert(all_fitnesses.end(), fitnesses.begin(), fitnesses.end());
-		}
-
+		const auto& all_solutions = population.get_x();
+		const auto& all_fitnesses = population.get_f();
 
 		std::vector<size_t> indexes(all_solutions.size());
 		std::iota(indexes.begin(), indexes.end(), 0);
@@ -291,10 +302,7 @@ protected:
 				return all_fitnesses[a][0] < all_fitnesses[b][0];
 			});
 
-		champion_x = mRemap.Expand_Solution(all_solutions[indexes[0]]);
-
-
-		return {succeeded, std::move(champion_x)};
+		return {true, mRemap.Expand_Solution(all_solutions[indexes[0]])};
 	}
 
 public:
