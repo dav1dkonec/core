@@ -65,6 +65,7 @@
 #include "deployment_settings.h"
 #include "descriptor.h"
 #include "../../nlopt4scgms/src/descriptor.h"
+#include "../../stochastic/src/descriptor.h"
 #include "chain_dataset.h"
 #include "chain_verification.h"
 #include "distributed_solver.h"
@@ -72,10 +73,6 @@
 #include "udp_dll_wrapper.h"
 #include "udp_registry.h"
 #include "uda_wrapper.h"
-#include "pagmo/algorithms/de.hpp"
-#include "pagmo/algorithms/gaco.hpp"
-#include "mo_benchmark.h"
-#include "so_benchmark.h"
 
 namespace scgms_distributed_solver
 {
@@ -234,7 +231,6 @@ namespace scgms_distributed_solver
             //####################################################
             const size_t popSize = mSetup.population_size;
             const size_t generationCount = mSetup.max_generations;
-            const size_t numOfObjectives = mSetup.objectives_count;
             // A chain problem is evaluated by the worker itself, so it needs a different library
             // than the self-contained benchmarks; see TSolver_Setup::optimizing_problem.
             const bool solveChain = mSetup.optimizing_problem != nullptr;
@@ -301,23 +297,19 @@ namespace scgms_distributed_solver
             udp_dll_wrapper udp{libName, udpParams};
             const pagmo::problem prob{udp};
 
-            // 3) Construct our Algorithms (MO or SO
+            // 3) Construct our Algorithms: RND MetaDE v2 on every node unless the solvers option names others
             //####################################################
-            algorithm_factory makeAlgorithms = numOfObjectives == 1
-                                                   ? algorithm_factory{construct_so_algorithms}
-                                                   : algorithm_factory{construct_mo_algorithms};
-            if (configuredValues.solvers)
+            const algorithm_factory makeAlgorithms =
+                [solvers = configuredValues.solvers.value_or(std::vector<GUID>{rnd_metadev2::id})](
+                    const size_t generationCount)
             {
-                makeAlgorithms = [solvers = *configuredValues.solvers](const size_t generationCount)
+                std::vector<pagmo::algorithm> portfolio;
+                for (const auto& id : solvers)
                 {
-                    std::vector<pagmo::algorithm> portfolio;
-                    for (const auto& id : solvers)
-                    {
-                        portfolio.emplace_back(uda_wrapper{id, generationCount});
-                    }
-                    return portfolio;
-                };
-            }
+                    portfolio.emplace_back(uda_wrapper{id, generationCount});
+                }
+                return portfolio;
+            };
 
             // 4) Set up distributed solver + hints
             //####################################################
@@ -341,7 +333,7 @@ namespace scgms_distributed_solver
                                 configuredValues.policy ? "option" : "default",
                                 cycleCount, configuredValues.cycle_count ? "option" : "default",
                                 configuredValues.solvers ? std::to_string(configuredValues.solvers->size()) + " (option)"
-                                                         : std::string{"pagmo portfolio (default)"},
+                                                         : std::string{"RND MetaDE v2 (default)"},
                                 stopEpsilon, stopWindow,
                                 configuredValues.cycle_time_limit_s
                                     ? std::format("{} s (option)", *configuredValues.cycle_time_limit_s)

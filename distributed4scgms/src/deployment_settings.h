@@ -60,7 +60,7 @@ namespace deployment_settings
         std::optional<heterogeneity_policy> policy{};
         // Cycles of the archipelago over the nodes; migrants move only between cycles
         std::optional<size_t> cycle_count{};
-        // SmartCGMS solvers to run instead of the pagmo portfolio, the fastest node taking the first
+        // SmartCGMS solvers to run instead of RND MetaDE v2, the fastest node taking the first
         std::optional<std::vector<GUID>> solvers{};
         // Stopping point: relative improvement threshold and window in generations (0 turns it off)
         std::optional<double> stop_epsilon{};
