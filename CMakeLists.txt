@@ -46,6 +46,14 @@ DISCOVER_DEPENDENCIES()
 
 INCLUDE_DIRECTORIES("${SMARTCGMS_COMMON_DIR}/")
 
+# libstdc++ runs std::execution::par through TBB when its headers are present, so TBB has to be linked
+IF(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+	FIND_PACKAGE(TBB QUIET)
+	IF(TBB_FOUND)
+		LINK_LIBRARIES(TBB::tbb)
+	ENDIF()
+ENDIF()
+
 # Add "scgms" project - this is a mandatory core module
 
 ADD_SUBDIRECTORY("scgms")
