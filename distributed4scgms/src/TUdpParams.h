@@ -2,6 +2,8 @@
 #include "scgms/iface/SolverIface.h"
 #include <vector>
 #include <limits>
+#include <stdexcept>
+#include <string>
 #include <pagmo/s11n.hpp>
 
 /**
@@ -79,6 +81,10 @@ private:
         ar & max_generations;
         ar & population_size;
         ar & tolerance;
+
+        // fitness() harvests into an array of Maximum_Objectives_Count and reads this many
+        if (objectives_count == 0 || objectives_count > solver::Maximum_Objectives_Count)
+            throw std::runtime_error("Received an objective count of " + std::to_string(objectives_count));
 
         update_c_style_pointers();
     }

@@ -143,6 +143,14 @@ private:
         ar >> mBody_Ini;
         ar >> mDataset_Key;
         ar >> mPatch_Targets;
+
+        // Each target's slice must lie within the expanded candidate; written so that it cannot overflow
+        const size_t n = mRemap.full_size();
+        for (const auto& target : mPatch_Targets)
+        {
+            if (target.count > n || target.offset > n - target.count)
+                throw std::runtime_error("TChain_Problem: received a patch target outside the parameter vector");
+        }
     }
 
     BOOST_SERIALIZATION_SPLIT_MEMBER()

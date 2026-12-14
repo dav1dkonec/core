@@ -82,7 +82,8 @@ namespace chain_dataset
 
         const auto read = [&blob, &offset](void* target, const size_t size)
         {
-            if (offset + size > blob.size())
+            // offset never exceeds blob.size(), so this cannot overflow
+            if (size > blob.size() - offset)
             {
                 return false;
             }
@@ -103,6 +104,12 @@ namespace chain_dataset
         {
             TEvent_Header header{};
             if (!read(&header, sizeof(header)))
+            {
+                return false;
+            }
+
+            // Checked against what is left before allocating, so the header cannot request any size
+            if (header.parameter_count > (blob.size() - offset) / sizeof(double))
             {
                 return false;
             }

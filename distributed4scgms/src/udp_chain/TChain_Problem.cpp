@@ -398,10 +398,12 @@ scgms::SPersistent_Filter_Chain_Configuration TChain_Problem::Pop_Configuration(
 
         double* begin = nullptr;
         double* end = nullptr;
-        const bool ok = parameters->get(&begin, &end) == S_OK;
+        // The vector holds lower/default/upper; the local filter build must match the shipped slice
+        const bool ok = parameters->get(&begin, &end) == S_OK
+                        && static_cast<size_t>(end - begin) == 3 * target.count;
         if (ok)
         {
-            // The vector holds lower/default/upper; the candidate replaces the middle third.
+            // The candidate replaces the middle third.
             std::copy(solution + target.offset, solution + target.offset + target.count, begin + target.count);
         }
 
@@ -409,6 +411,9 @@ scgms::SPersistent_Filter_Chain_Configuration TChain_Problem::Pop_Configuration(
 
         if (!ok)
         {
+            Report_Failure("filter " + std::to_string(target.filter_index) + " parameter "
+                           + Narrow_WString(target.parameter_name) + " does not provide 3 x "
+                           + std::to_string(target.count) + " values");
             configuration.reset();
             return configuration;
         }

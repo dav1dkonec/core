@@ -1,4 +1,5 @@
 #pragma once
+#include <stdexcept>
 #include <vector>
 #include "scgms/iface/SolverIface.h"
 
@@ -88,6 +89,12 @@ public:
         return mDimension_Remap.size();
     }
 
+    // Dimension of the full parameter vector, including the fixed parameters
+    size_t full_size() const
+    {
+        return mProblem_Size;
+    }
+
 private:
 
     void initialize_remapper()
@@ -115,14 +122,26 @@ private:
     //####################################
     friend class boost::serialization::access;
 
+    // Only the bounds travel; the remapping is derived from them, so it cannot disagree with them
     template <typename Archive>
-    void serialize(Archive& ar, unsigned)
+    void save(Archive& ar, unsigned) const
     {
-        ar & mProblem_Size;
-        ar & mLower_Bound;
-        ar & mUpper_Bound;
-        ar & mRemapped_Lower;
-        ar & mRemapped_Upper;
-        ar & mDimension_Remap;
+        ar << mLower_Bound;
+        ar << mUpper_Bound;
     }
+
+    template <typename Archive>
+    void load(Archive& ar, unsigned)
+    {
+        ar >> mLower_Bound;
+        ar >> mUpper_Bound;
+
+        if (mLower_Bound.size() != mUpper_Bound.size())
+            throw std::runtime_error("CRemap: received lower and upper bounds of different dimensions");
+
+        mProblem_Size = mLower_Bound.size();
+        initialize_remapper();
+    }
+
+    BOOST_SERIALIZATION_SPLIT_MEMBER()
 };
