@@ -252,6 +252,7 @@ namespace scgms_distributed_solver
             const size_t cycleCount = configuredValues.cycle_count.value_or(1);
             const double stopEpsilon = configuredValues.stop_epsilon.value_or(0.005);
             const size_t stopWindow = configuredValues.stop_window.value_or(5);
+            const bool acceptPeerBuilds = configuredValues.accept_peer_builds.value_or(true);
 
             const auto address = Resolve(configuredValues.controller_address, Env_Controller_Address,
                                          std::string{"tcp://0.0.0.0:5555"});
@@ -324,7 +325,7 @@ namespace scgms_distributed_solver
             dist_logger()->info("Deployment: address {} ({}), expected workers {} ({}), cache dir {}"
                                 " ({}), connect timeout {} s ({}), policy {} ({}), cycles {} ({}),"
                                 " solvers {}, stopping point epsilon {} window {},"
-                                " cycle time limit {}",
+                                " cycle time limit {}, peer builds {} ({})",
                                 controllerAddress, address.source, expectedWorkerCount, workers.source,
                                 cache.value.empty() ? std::string{"built-in"} : cache.value, cache.source,
                                 connectTimeout.count() / 1000.0,
@@ -337,7 +338,9 @@ namespace scgms_distributed_solver
                                 stopEpsilon, stopWindow,
                                 configuredValues.cycle_time_limit_s
                                     ? std::format("{} s (option)", *configuredValues.cycle_time_limit_s)
-                                    : std::string{"none (default)"});
+                                    : std::string{"none (default)"},
+                                acceptPeerBuilds ? "accepted" : "refused",
+                                configuredValues.accept_peer_builds ? "option" : "default");
 
             // Must stay after enable_logging(), the verdict goes to the library logger.
             if (solveChain && !Read_Env(Env_Verify).empty())
@@ -347,6 +350,7 @@ namespace scgms_distributed_solver
 
             // The same allowance covers a worker that drops off mid-unit and comes back
             distSolver.set_worker_rejoin_timeout(connectTimeout);
+            distSolver.set_accept_peer_builds(acceptPeerBuilds);
             distSolver.set_stopping_point(stopEpsilon, stopWindow);
             // The comparator is code in this process and cannot be sent to workers,
             // so only the controller ranks by it; workers use default_better()

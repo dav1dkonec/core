@@ -178,6 +178,15 @@ std::optional<deployment_settings::TSettings> deployment_settings::Parse(const w
             }
             settings.cycle_time_limit_s = seconds;
         }
+        else if (key == "accept_peer_builds")
+        {
+            if (value != "true" && value != "false")
+            {
+                error = "accept_peer_builds must be true or false: " + value;
+                return std::nullopt;
+            }
+            settings.accept_peer_builds = value == "true";
+        }
         else if (key == "solvers")
         {
             std::vector<GUID> solvers;

@@ -67,6 +67,8 @@ namespace deployment_settings
         std::optional<size_t> stop_window{};
         // Longest cycle in seconds that by_convergence plans, by cutting generations
         std::optional<double> cycle_time_limit_s{};
+        // Whether builds offered by workers for other platforms are served to other nodes
+        std::optional<bool> accept_peer_builds{};
     };
 
     /**
