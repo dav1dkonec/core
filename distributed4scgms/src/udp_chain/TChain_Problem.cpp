@@ -2,6 +2,7 @@
 
 #include "../chain_dataset.h"
 
+#include <scgms/rtl/ApproxLib.h>
 #include <scgms/rtl/referencedImpl.h>
 #include <scgms/utils/string_utils.h>
 
@@ -580,6 +581,14 @@ void TChain_Problem::accept_blob(const std::vector<std::byte>& blob)
     mEvents = std::move(decoded);
 
     Report_Reference_Metric();
+}
+
+void TChain_Problem::check_ready() const
+{
+    if (scgms::get_approx_descriptor_list().empty())
+    {
+        throw std::runtime_error("no approximator is loaded, the filters directory lacks the approx library");
+    }
 }
 
 void TChain_Problem::Report_Reference_Metric() const

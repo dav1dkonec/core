@@ -88,6 +88,8 @@ public:
     std::string required_blob_key() const override;
     bool has_required_blob() const override;
     void accept_blob(const std::vector<std::byte>& blob) override;
+    // Signals take the first approximator any library offers, and without one evaluate to NaN silently
+    void check_ready() const override;
 
     // REQUIRED by udp_base
     std::string get_lib_file_name() override;
