@@ -113,3 +113,6 @@ std::string uda_wrapper::get_extra_info() const
 }
 
 PAGMO_S11N_ALGORITHM_IMPLEMENT(uda_wrapper)
+
+// Referenced by the worker's link options so that MSVC keeps the import; see CMakeLists.txt
+extern "C" DLL_PUBLIC void uda_wrapper_link_anchor() {}

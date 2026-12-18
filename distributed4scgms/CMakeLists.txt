@@ -37,6 +37,9 @@ target_link_libraries(${PROJ} uda_wrapper)
 target_link_libraries(distributed-main-example uda_wrapper)
 if(UNIX AND NOT APPLE)
     target_link_options(distributed-main-example PRIVATE "LINKER:--no-as-needed")
+elseif(MSVC)
+    # MSVC drops the import of a DLL nothing references, so the type would never be registered
+    target_link_options(distributed-main-example PRIVATE "/INCLUDE:uda_wrapper_link_anchor")
 endif()
 # uda_wrapper pulls in SmartCGMS, which loads this filter with its own udp_registry; exporting the
 # worker's symbols lets the filter bind to the worker's configured registry instead
