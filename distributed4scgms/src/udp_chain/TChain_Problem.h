@@ -6,6 +6,7 @@
 
 #include "udp_base.h"
 #include <scgms/rtl/FilterLib.h>
+#include <scgms/utils/string_utils.h>
 
 #include <any>
 #include <atomic>
@@ -30,14 +31,30 @@ struct TChain_Patch_Target
 private:
     friend class boost::serialization::access;
 
+    // The name travels narrowed: a text archive writes a wstring as raw wchar_t, 2 bytes on
+    // Windows and 4 elsewhere. Parameter names are ini keys, so ASCII survives this intact.
     template <typename Archive>
-    void serialize(Archive& ar, const unsigned)
+    void save(Archive& ar, const unsigned) const
     {
+        const std::string name = Narrow_WString(parameter_name);
         ar & filter_index;
-        ar & parameter_name;
+        ar & name;
         ar & offset;
         ar & count;
     }
+
+    template <typename Archive>
+    void load(Archive& ar, const unsigned)
+    {
+        std::string name;
+        ar & filter_index;
+        ar & name;
+        ar & offset;
+        ar & count;
+        parameter_name = Widen_String(name);
+    }
+
+    BOOST_SERIALIZATION_SPLIT_MEMBER()
 };
 
 //#############################################################################################
