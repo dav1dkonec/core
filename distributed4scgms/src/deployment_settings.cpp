@@ -187,6 +187,15 @@ std::optional<deployment_settings::TSettings> deployment_settings::Parse(const w
             }
             settings.accept_peer_builds = value == "true";
         }
+        else if (key == "replan_each_cycle")
+        {
+            if (value != "true" && value != "false")
+            {
+                error = "replan_each_cycle must be true or false: " + value;
+                return std::nullopt;
+            }
+            settings.replan_each_cycle = value == "true";
+        }
         else if (key == "solvers")
         {
             std::vector<GUID> solvers;

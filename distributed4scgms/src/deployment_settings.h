@@ -69,6 +69,8 @@ namespace deployment_settings
         std::optional<double> cycle_time_limit_s{};
         // Whether builds offered by workers for other platforms are served to other nodes
         std::optional<bool> accept_peer_builds{};
+        // Whether every cycle's shares are planned from the rates the previous one measured
+        std::optional<bool> replan_each_cycle{};
     };
 
     /**
